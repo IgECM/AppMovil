@@ -1,6 +1,6 @@
-# Kaiju — Gestión de inventario
+# Kaiju — Gestión y trazabilidad de inventario
 
-Aplicación académica Android creada con Kotlin y Jetpack Compose para gestionar productos, stock, movimientos y ventas de Kaiju. El inventario principal se encuentra en los microservicios Spring Boot.
+Aplicación académica Android desarrollada con Kotlin y Jetpack Compose. Kaiju permite consultar y administrar productos, registrar movimientos y ventas, controlar existencias, consultar el catálogo externo y conservar una copia local de consulta cuando no hay conexión.
 
 ## Integrantes
 
@@ -10,77 +10,102 @@ Aplicación académica Android creada con Kotlin y Jetpack Compose para gestiona
 
 ## Funcionalidades
 
-- Crear, consultar, editar y eliminar productos del inventario del servidor.
-- Alertas visuales cuando el stock llega al mínimo.
-- Registrar entradas y salidas con historial y stock anterior y posterior.
-- Registrar ventas y descontar existencias.
-- Consultar el catálogo externo de DummyJSON con Retrofit, sin agregar automáticamente sus productos al inventario.
-- Compartir un resumen de los productos del servidor mediante las aplicaciones disponibles en Android.
-- Vibración al guardar correctamente un producto en el servidor.
-- Room y sus pruebas quedan en el código como respaldo de la evaluación anterior, sin acceso desde la interfaz principal.
+- Registro y inicio de sesión con JWT.
+- Recuperación y restablecer contraseña.
+- Consulta y modificación del perfil.
+- Cuatro roles, cada uno con permisos distintos: ADMINISTRADOR, ENCARGADO_INVENTARIO, VENDEDOR y CLIENTE.
+- Creación, consulta, edición y eliminación de productos, dependiendo de permisos.
+- Alertas visuales cuando las existencias llegan al stock mínimo.
+- Registro de entradas, salidas y ventas con stock anterior y posterior.
+- Descuento de existencias al registrar ventas.
+- Consulta de historial, y de indicadores comerciales: productos más y menos vendidos y ventas por período.
+- El telefono guarda los últimos productos, movimientos y ventas que el rol autenticado puede consultar usando ROOM, el cual guarda esto de manera local. WorkManager sincroniza la caché cuando existe conexión.
+- Vibración al guardar un producto y boton para compartir el inventario en TXT.
+- Transiciones y animaciones de carga en la interfaz.
 
 ## Tecnologías
 
-- Android Studio, Kotlin y Jetpack Compose.
-- Retrofit para conectarse con los microservicios y con DummyJSON.
-- Spring Boot, JDK 17, Maven y H2 para los 3 microservicios.
-- Room como respaldo de la funcionalidad local anterior.
-- JUnit, MockK, Robolectric y JaCoCo para las pruebas.
+- Android Studio, Kotlin, Jetpack Compose, MVVM, StateFlow y Retrofit.
+- Room y WorkManager para consulta offline y sincronización.
+- AndroidX Security Crypto para guardar la sesión en preferencias cifradas.
+- Java 17, Spring Boot, Maven, Spring Security, JWT, BCrypt y H2.
+- JUnit, MockK, Robolectric y JaCoCo.
 
-## Estructura del proyecto
+## Estructura
 
 ```text
 KaijuProyecto/
-├── app/                    Aplicación Android
-├── backend/                El backend (IntelliJ)
-│   ├── ms-productos/       Productos y stock
-│   ├── ms-movimientos/     Entradas y salidas
-│   └── ms-ventas/          Ventas
-├── gradle/                 Archivos de Gradle
+├── app/                         Aplicación Android
+├── backend/
+│   ├── ms-productos/             Productos y existencias (8081)
+│   ├── ms-movimientos/           Entradas, salidas y trazabilidad (8082)
+│   ├── ms-ventas/                Ventas (8083)
+│   └── ms-usuarios/              Registro, JWT y perfiles (8084)
+├── keystore/                     
+├── keystore.properties           
+├── gradle/                       Gradle
 ├── build.gradle.kts
-├── settings.gradle.kts
-├── gradlew.bat
-├── .gitignore
-└── README.md
+└── settings.gradle.kts
 ```
 
-## Microservicios
+## Microservicios y endpoints principales
 
-Los tres microservicios se encuentran dentro de `backend/` y fueron desarrollados con Spring Boot en IntelliJ IDEA.
+| Servicio | Puerto | Endpoints principales |
+|---|---:|---|
+| Productos | 8081 | `GET/POST /api/productos`, `GET/PUT/DELETE /api/productos/{id}`, `POST /api/productos/{id}/ajustes`, `GET /api/identidad` |
+| Movimientos | 8082 | `GET/POST /api/movimientos` |
+| Ventas | 8083 | `GET/POST /api/ventas` |
+| Usuarios | 8084 | `POST /api/auth/registro`, `POST /api/auth/login`, `POST /api/auth/recuperar`, `POST /api/auth/restablecer`, `GET/PUT /api/usuarios/perfil`, `GET/POST /api/usuarios` (administrador) |
 
-El servicio de **productos** utiliza el puerto **8081** y permite administrar los productos y su stock. El servicio de **movimientos** funciona en el puerto **8082** y registra las entradas y salidas. El servicio de **ventas** utiliza el puerto **8083**, registra las ventas y descuenta las existencias correspondientes.
+## Permisos por rol
 
-Cada servicio utiliza H2 para guardar sus datos. Los tres deben estar funcionando para utilizar todas las opciones del inventario. Se usa IntelliJ para correr.
+| Operación | ADMINISTRADOR | ENCARGADO_INVENTARIO | VENDEDOR | CLIENTE |
+|---|:---:|:---:|:---:|:---:|
+| Consultar productos | Sí | Sí | Sí | Sí |
+| Crear, editar y eliminar productos | Sí | Sí | No | No |
+| Registrar entradas, salidas y ajustes | Sí | Sí | No | No |
+| Registrar ventas | Sí | No | Sí | No |
+| Consultar movimientos | Sí | Sí | No | No |
+| Consultar ventas | Sí | Sí | Sí | No |
+| Administrar usuarios | Sí | No | No | No |
+| Consultar catálogo público | Sí | Sí | Sí | Sí |
 
-## Cómo ejecutar el proyecto
+Las cuentas nuevas se quedan con rol CLIENTE.
 
-1. Abrir `backend/` en IntelliJ IDEA, compilar e iniciar los tres microservicios Spring Boot en el computador que funcionará como servidor.
-2. Conectar el computador y el teléfono a la misma red local, o a una red donde ambos puedan comunicarse, y permitir las conexiones a los puertos 8081, 8082 y 8083.
-3. Revisar `app/src/main/java/cl/duoc/proyectosemestralapp/data/remoto/ConfiguracionServidor.kt` y cambiar `direccionComputador` por la dirección IP local del computador si es necesario.
-4. Abrir la carpeta principal `KaijuProyecto` en Android Studio, seleccionar **Gradle JDK 17** y sincronizar el proyecto.
-5. Ejecutar la aplicación en el teléfono.
-6. Al abrir Kaiju, se muestra directamente el inventario conectado a Spring Boot.
+## Requisitos previos
 
-El inventario del servidor necesita que los microservicios estén ejecutándose y que el teléfono pueda conectarse al computador. El catálogo externo de DummyJSON solo necesita conexión a Internet.
+- JDK 17.
+- Maven 3.9 o compatible.
+- Android Studio con Gradle JDK 17.
+- Teléfono y computador conectados al mismo internet, y que el computador tenga bien configurado el firewall.
 
-## Pruebas unitarias
+## Configuración del backend
 
-Desde la carpeta principal del proyecto, ejecutar en PowerShell:
+Los cuatro servicios deben compartir exactamente el mismo valor de `KAIJU_JWT_SECRET`.
+
+## Cómo ejecutar el backend
+
+1. Se abre `backend/` en IntelliJ.
+2. Inicia los cuatro servicios, cada uno en una pantalla distinta.
+3. Esperar a que cargue y que se abran los puertos.
+
+## Conexión con Android
+
+La aplicacion busca la base de datos en el internet conectado. Ambos dispositivos deben de estar contectados al mismo internet.
+
+## Pruebas y cobertura
+
+Desde la carpeta `KaijuProyecto/` se ejecuta:
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest
 .\gradlew.bat :app:informeCoberturaLogica
 ```
 
-Durante las pruebas, se ejecutaron **66 pruebas unitarias, con 0 fallos**. El informe de JaCoCo registró **91 % de cobertura de instrucciones** y **90 % de cobertura de ramas** para los paquetes `dominio`, `data.repositorio` y `ui.viewmodel`.
-
-El informe se genera en `app/build/reports/cobertura-logica/index.html`.
-
-##  APK firmado
-https://drive.google.com/file/d/1Yd_8WN2Ul9aeZlFcRhu1ytsb3H2fZ3vU/view?usp=sharing
+El informe se hace usando JaCoCo
 
 ## Links
 
-- Drive: https://drive.google.com/file/d/1nXCghdSdqdtD4OL6iNDZYR8vNCjTlVx1/view?usp=sharing
 - GitHub: https://github.com/IgECM/AppMovil
 - Trello: https://trello.com/invite/b/6ad0e58deaf6414da2d7214f/ATTIa7cf53fa540badbf7d1b127e2277f860B3F26DB3/trabajo-desarollo-movil
+- Drive: https://drive.google.com/file/d/1nXCghdSdqdtD4OL6iNDZYR8vNCjTlVx1/view?usp=sharing

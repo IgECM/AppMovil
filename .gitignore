@@ -21,6 +21,7 @@ local.properties
 
 # Archivos privados de firma y configuraciones locales
 *.jks
+keystore.properties
 *.keystore
 *.p12
 *.pfx

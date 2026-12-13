@@ -9,6 +9,9 @@ import java.time.Instant;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -34,14 +37,25 @@ public class VentaServicio {
         return repositorio.findAllByOrderByFechaRegistroDesc();
     }
 
-    public Venta registrar(VentaPeticion datos) {
+    public Venta registrar(VentaPeticion datos, String autorizacion) {
         ProductoRespuesta producto;
         try {
-            producto = clienteHttp.getForObject(
-                urlProductos + "/api/productos/" + datos.productoId(), ProductoRespuesta.class
-            );
+            HttpHeaders encabezadosConsulta = new HttpHeaders();
+            encabezadosConsulta.set(HttpHeaders.AUTHORIZATION, autorizacion);
+            HttpEntity<Void> consulta = new HttpEntity<>(encabezadosConsulta);
+            producto = clienteHttp.exchange(
+                urlProductos + "/api/productos/" + datos.productoId(),
+                org.springframework.http.HttpMethod.GET,
+                consulta,
+                ProductoRespuesta.class
+            ).getBody();
         } catch (HttpClientErrorException.NotFound excepcion) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado");
+        } catch (HttpClientErrorException excepcion) {
+            if (excepcion.getStatusCode().value() == 401 || excepcion.getStatusCode().value() == 403) {
+                throw new ResponseStatusException(excepcion.getStatusCode(), "No autorizado para consultar el producto");
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo consultar el producto");
         } catch (ResourceAccessException excepcion) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Microservicio de productos no disponible");
         }
@@ -49,12 +63,24 @@ public class VentaServicio {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No hubo respuesta de productos");
         }
         try {
+            HttpHeaders encabezadosMovimiento = new HttpHeaders();
+            encabezadosMovimiento.set(HttpHeaders.AUTHORIZATION, autorizacion);
+            encabezadosMovimiento.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<MovimientoPeticion> peticionMovimiento = new HttpEntity<>(
+                    new MovimientoPeticion(datos.productoId(), "VENTA", datos.cantidad()),
+                    encabezadosMovimiento);
             clienteHttp.postForObject(
                 urlMovimientos + "/api/movimientos",
-                new MovimientoPeticion(datos.productoId(), "VENTA", datos.cantidad()),
+                peticionMovimiento,
                 String.class
             );
         } catch (HttpClientErrorException excepcion) {
+            if (excepcion.getStatusCode().value() == 401 || excepcion.getStatusCode().value() == 403) {
+                throw new ResponseStatusException(excepcion.getStatusCode(), "No autorizado para registrar el movimiento de venta");
+            }
+            if (excepcion.getStatusCode().value() == 404) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado");
+            }
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo descontar el stock");
         } catch (ResourceAccessException excepcion) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Microservicio de movimientos no disponible");

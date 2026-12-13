@@ -13,6 +13,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @RestController
 @RequestMapping("/api/movimientos")
@@ -24,13 +29,23 @@ public class MovimientoControlador {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADO_INVENTARIO')")
     public List<Movimiento> listar(@RequestParam(required = false) Long productoId) {
         return servicio.listar(productoId);
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','ENCARGADO_INVENTARIO','VENDEDOR')")
     @ResponseStatus(HttpStatus.CREATED)
-    public Movimiento registrar(@Valid @RequestBody MovimientoPeticion datos) {
-        return servicio.registrar(datos);
+    public Movimiento registrar(
+            @RequestHeader("Authorization") String autorizacion,
+            @Valid @RequestBody MovimientoPeticion datos) {
+        Authentication autenticacion = SecurityContextHolder.getContext().getAuthentication();
+        boolean vendedor = autenticacion.getAuthorities().stream()
+                .anyMatch(autoridad -> autoridad.getAuthority().equals("ROLE_VENDEDOR"));
+        if (vendedor && !"VENTA".equalsIgnoreCase(datos.tipo())) {
+            throw new AccessDeniedException("El vendedor solo puede registrar movimientos de venta.");
+        }
+        return servicio.registrar(datos, autorizacion);
     }
 }

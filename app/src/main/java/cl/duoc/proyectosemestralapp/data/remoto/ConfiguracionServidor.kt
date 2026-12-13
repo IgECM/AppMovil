@@ -1,5 +1,6 @@
 package cl.duoc.proyectosemestralapp.data.remoto
 
+import cl.duoc.proyectosemestralapp.seguridad.AlmacenSesion
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -16,7 +17,11 @@ object ConfiguracionServidor {
             val direccion = DescubrimientoServidor.obtenerDireccion()
             val original = cadena.request()
             val nuevaUrl = original.url().newBuilder().host(direccion).build()
-            val peticion = original.newBuilder().url(nuevaUrl).build()
+            val constructor = original.newBuilder().url(nuevaUrl)
+            AlmacenSesion.obtenerToken()?.let { token ->
+                constructor.header("Authorization", "Bearer $token")
+            }
+            val peticion = constructor.build()
             try {
                 cadena.proceed(peticion)
             } catch (excepcion: IOException) {
@@ -24,7 +29,11 @@ object ConfiguracionServidor {
                 if (original.method() != "GET") throw excepcion
                 val otraDireccion = DescubrimientoServidor.obtenerDireccion()
                 val otraUrl = original.url().newBuilder().host(otraDireccion).build()
-                val otraPeticion = original.newBuilder().url(otraUrl).build()
+                val constructorAlternativo = original.newBuilder().url(otraUrl)
+                AlmacenSesion.obtenerToken()?.let { token ->
+                    constructorAlternativo.header("Authorization", "Bearer $token")
+                }
+                val otraPeticion = constructorAlternativo.build()
                 try {
                     cadena.proceed(otraPeticion)
                 } catch (segundaExcepcion: IOException) {
@@ -46,4 +55,5 @@ object ConfiguracionServidor {
     val productos: ServicioProductos = crearCliente(8081).create(ServicioProductos::class.java)
     val movimientos: ServicioMovimientos = crearCliente(8082).create(ServicioMovimientos::class.java)
     val ventas: ServicioVentas = crearCliente(8083).create(ServicioVentas::class.java)
+    val usuarios: ServicioUsuarios = crearCliente(8084).create(ServicioUsuarios::class.java)
 }

@@ -14,9 +14,11 @@
         <module>ms-productos</module>
         <module>ms-movimientos</module>
         <module>ms-ventas</module>
+        <module>ms-usuarios</module>
     </modules>
     <properties>
         <java.version>17</java.version>
+        <maven.compiler.parameters>true</maven.compiler.parameters>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 </project>
